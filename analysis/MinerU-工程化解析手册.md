@@ -11,7 +11,7 @@ link_style: "本地相对路径，VSCode Markdown 预览点击可跳转定位"
 
 > 从「仓库结构」到「技术选型」：产品时间线、复杂文档解析流水线、工程设计流程、多模态解析、准确率评估与提升。所有源码链接为本地相对路径，在 VSCode 里点击可直接打开文件并定位到行号。
 
-**基线与方法**：本手册针对本地克隆 `MinerU`（`mineru/version.py:1` = `"4.2.3"`）做静态分析，未安装依赖、未下载模型、未运行解析。事实分三档标注，用于关键负担性陈述：
+**基线与方法**：本手册针对本地克隆 `MinerU`（[`mineru/version.py:1`](../MinerU/mineru/version.py#L1) = `"4.2.3"`）做静态分析，未安装依赖、未下载模型、未运行解析。事实分三档标注，用于关键负担性陈述：
 
 - 【源码事实】已对当前 4.2.3 源码核对；
 - 【文档声明】由仓库文档声明、未执行复现；
@@ -137,7 +137,7 @@ MinerU 的「旗舰」以 arXiv 技术报告为里程碑（README badge + citati
 | — | 4.0 | 四档解析；DocVortex 原生解析；9 渲染目标 |
 | — | 4.1.0 | 异步 `/v1/tasks`；ONNX 跨平台自动加速；`hardware detect/info`；Python 3.11–3.14 |
 | — | 4.2.0 | WebUI 双向定位；VLM 行内公式；Tagged-PDF Flash；DocVortex 0.6.21 |
-| — | **4.2.3** | **当前版本**；`mineru/version.py:1` |
+| — | **4.2.3** | **当前版本**；[`mineru/version.py:1`](../MinerU/mineru/version.py#L1) |
 
 > 时间线上的「选型为什么换」在 [第 8 节](#8-技术选型时间线与选型原因) 展开。
 
@@ -151,19 +151,17 @@ MinerU 的「旗舰」以 arXiv 技术报告为里程碑（README badge + citati
 
 伪代码（对应 [`analyze.py:32-92`](../MinerU/mineru/backend/analyze.py#L32)）：
 
-```text
-doc_analyze(file_bytes, effort="high", parse_mode="auto"):
-    校验 effort / file_suffix / page_index_map          # _validate_analyze :144
-    source_properties = read_source_properties(...)     # integrations/docvortex.py :65
-    match file_suffix:
-        "pdf"        -> analyze_pdf(...)                # backend/analysis/pdf/pipeline.py :86
-        "csv"/"tsv"  -> analyze_csv / ...
-        "epub"/"html"/"mhtml"/"ofd" -> analyze_epub/html/mhtml/ofd
-        else         -> analyze_office(...)             # docx/ppt/xls/rtf/odt 等原生格式
-    model_json = _build_model_json(result, ...)         # :154  封装 + MinerU 扩展元数据
-    middle_json = model_json_to_middle_json(model_json) # postprocess/document.py :12
-    return (middle_json, model_json)
-```
+- `doc_analyze(file_bytes, effort="high", parse_mode="auto")`
+  - `校验 effort / file_suffix / page_index_map` — [`_validate_analyze:144`](../MinerU/mineru/backend/analyze.py#L144)
+  - `source_properties = read_source_properties(...)` — [`read_source_properties:65`](../MinerU/mineru/integrations/docvortex.py#L65)
+  - `match file_suffix:`
+    - `"pdf"` → `analyze_pdf(...)` — [`analyze_pdf:86`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L86)
+    - `"csv"/"tsv"` → `analyze_csv / ...`
+    - `"epub"/"html"/"mhtml"/"ofd"` → `analyze_epub/html/mhtml/ofd`
+    - `else` → `analyze_office(...)`（docx/ppt/xls/rtf/odt 等原生格式）
+  - `model_json = _build_model_json(result, ...)` — [`_build_model_json:154`](../MinerU/mineru/backend/analyze.py#L154)（封装 + MinerU 扩展元数据）
+  - `middle_json = model_json_to_middle_json(model_json)` — [`model_json_to_middle_json:12`](../MinerU/mineru/backend/postprocess/document.py#L12)
+  - `return (middle_json, model_json)`
 
 关键点：**ModelJson 是内部中间态，公开结果只持有 MiddleJson**；`effort`（不是 `tier`）是这里的真实参数，`tier` 在 parser 层已换算成 effort。
 
@@ -175,17 +173,15 @@ doc_analyze(file_bytes, effort="high", parse_mode="auto"):
 
 `_prepare_analysis` 的档位分流（【源码事实】[`pipeline.py:44`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L44)）：
 
-```text
-_prepare_analysis(state, file_bytes, effort, parse_mode):
-    state.document = PDFDocument(file_bytes)            # :57  DocVortex
-    if parse_mode == "auto":
-        parse_mode = state.document.classify()          # :59  txt 或 ocr
-    state.flash_txt_mode = (effort=="flash" and parse_mode=="txt")  # :63
-    if not flash_txt_mode:
-        state.hybrid_model = HybridLocalModelContextSingleton().get_model()  # :67
-        if effort in {"high","xhigh"}:
-            state.predictor = get_vlm_predictor(vlm_config)                 # :70
-```
+- `_prepare_analysis(state, file_bytes, effort, parse_mode)`
+  - `state.document = PDFDocument(file_bytes)` — [`pipeline.py:57`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L57)（DocVortex）
+  - `if parse_mode == "auto":`
+    - `parse_mode = state.document.classify()` — [`pipeline.py:59`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L59)（txt 或 ocr）
+  - `state.flash_txt_mode = (effort=="flash" and parse_mode=="txt")` — [`pipeline.py:63`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L63)
+  - `if not flash_txt_mode:`
+    - `state.hybrid_model = HybridLocalModelContextSingleton().get_model()` — [`pipeline.py:67`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L67)
+    - `if effort in {"high","xhigh"}:`
+      - `state.predictor = get_vlm_predictor(vlm_config)` — [`pipeline.py:70`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L70)
 
 ### 4.3 单窗口阶段顺序（核心）
 
@@ -220,26 +216,22 @@ _prepare_analysis(state, file_bytes, effort, parse_mode):
 
 ### 4.4 整体流水线伪代码（合并版）
 
-```text
-MinerUParser.parse(path, tier="standard")              # parser/mineru_parser.py :67
-  effort = effort_for_tier(tier)                        # parser/tier.py :20
-  prepared = _prepare_input(path)                        # :145  图片转PDF / 页范围重写
-  (middle_json, _) = doc_analyze(prepared.file_bytes, effort=effort, ...)
-      -> analyze_pdf(...)                               # pipeline.py :86
-           _prepare_analysis(...)                        # 创建PDF + classify + 按档加载模型
-           process_pdf_windows(...)                      # window.py :791
-             if flash_txt_mode: PdfModel().predict()     # 原生直出
-             else: for window in windows:
-               _process_pdf_window(...)                  # :619
-                 渲染 -> 版式 -> 表格方向 -> 原生表格
-                 -> [VLM 提取 high/xhigh]
-                 -> 行内公式 -> MFR -> 表格结构 -> OCR det/rec -> 文本回填 -> 印章/图
-           _build_pdf_analysis_result(...)               # pipeline.py :147 归一化 + 版式几何
-      -> model_json_to_middle_json(model_json)          # postprocess/document.py :12
-           build_middle_json(model_json)                 # DocVortex 确定性后处理
-           apply_llm_aided_postprocess(...)              # llm_aided.py :80 可选 LLM 增强
-  return ParseResult(middle_json)                        # parser/base.py :21
-```
+- `MinerUParser.parse(path, tier="standard")` — [`mineru_parser.py:67`](../MinerU/mineru/parser/mineru_parser.py#L67)
+  - `effort = effort_for_tier(tier)` — [`tier.py:20`](../MinerU/mineru/parser/tier.py#L20)
+  - `prepared = _prepare_input(path)` — [`mineru_parser.py:145`](../MinerU/mineru/parser/mineru_parser.py#L145)（图片转PDF / 页范围重写）
+  - `(middle_json, _) = doc_analyze(prepared.file_bytes, effort=effort, ...)`
+    - `analyze_pdf(...)` — [`pipeline.py:86`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L86)
+      - `_prepare_analysis(...)`（创建PDF + classify + 按档加载模型）
+      - `process_pdf_windows(...)` — [`window.py:791`](../MinerU/mineru/backend/analysis/pdf/window.py#L791)
+        - `if flash_txt_mode: PdfModel().predict()`（原生直出）
+        - `else: for window in windows:`
+          - `_process_pdf_window(...)` — [`window.py:619`](../MinerU/mineru/backend/analysis/pdf/window.py#L619)
+          - 渲染 → 版式 → 表格方向 → 原生表格 → VLM 提取(high/xhigh) → 行内公式 → MFR → 表格结构 → OCR det/rec → 文本回填 → 印章/图
+      - `_build_pdf_analysis_result(...)` — [`pipeline.py:147`](../MinerU/mineru/backend/analysis/pdf/pipeline.py#L147)（归一化 + 版式几何）
+    - `model_json_to_middle_json(model_json)` — [`document.py:12`](../MinerU/mineru/backend/postprocess/document.py#L12)
+      - `build_middle_json(model_json)`（DocVortex 确定性后处理）
+      - `apply_llm_aided_postprocess(...)` — [`llm_aided.py:80`](../MinerU/mineru/backend/postprocess/llm_aided.py#L80)（可选 LLM 增强）
+  - `return ParseResult(middle_json)` — [`base.py:21`](../MinerU/mineru/parser/base.py#L21)
 
 ---
 
@@ -337,27 +329,23 @@ VLM 三接口（[`vlm/contracts.py:14`](../MinerU/mineru/model/vlm/contracts.py#
 
 **OCR det→rec（简化）**（对应 [`pp_ocr_v6_onnx.py:412`](../MinerU/mineru/model/ocr/pp_ocr_v6_onnx.py#L412) `ocr` / `_det_rec`）：
 
-```text
-ocr(image, det=True, rec=True, mfd_res=None):
-    if det:
-        det_boxes = text_detector.predict(image)        # DB 检测 -> 文本框
-        det_boxes = mask_formula_regions(det_boxes, mfd_res)  # 掩码公式区域
-    if rec:
-        for box in sorted_boxes(det_boxes):             # geometry.py :58 阅读顺序排序
-            crop = rotate_crop(image, box)              # 旋转裁剪
-            text, score = text_recognizer.predict(crop) # CTC 解码
-    return [(box, text, score), ...]
-```
+- `ocr(image, det=True, rec=True, mfd_res=None)`
+  - `if det:`
+    - `det_boxes = text_detector.predict(image)`（DB 检测 → 文本框）
+    - `det_boxes = mask_formula_regions(det_boxes, mfd_res)`（掩码公式区域）
+  - `if rec:`
+    - `for box in sorted_boxes(det_boxes):` — [`geometry.py:58`](../MinerU/mineru/model/ocr/geometry.py#L58)（阅读顺序排序）
+      - `crop = rotate_crop(image, box)`（旋转裁剪）
+      - `text, score = text_recognizer.predict(crop)`（CTC 解码）
+  - `return [(box, text, score), ...]`
 
 **MFR（简化）**（对应 [`pp_formulanet_plus_m_onnx.py:221`](../MinerU/mineru/model/mfr/pp_formulanet_plus_m_onnx.py#L221) `batch_predict`）：
 
-```text
-batch_predict(formula_crops):
-    imgs = [UniMERNetImgDecode(crop) for crop in crops]   # 384x384 归一化
-    token_ids = onnx_session.run(imgs)                     # 自回归内置于 ONNX 图
-    latex = [UniMERNetDecode(ids) for ids in token_ids]    # token -> LaTeX
-    return [post_process_formula(l) for l in latex]        # post_process.py :28 清洗
-```
+- `batch_predict(formula_crops)`
+  - `imgs = [UniMERNetImgDecode(crop) for crop in crops]`（384×384 归一化）
+  - `token_ids = onnx_session.run(imgs)`（自回归内置于 ONNX 图）
+  - `latex = [UniMERNetDecode(ids) for ids in token_ids]`（token → LaTeX）
+  - `return [post_process_formula(l) for l in latex]` — [`post_process.py:28`](../MinerU/mineru/model/mfr/post_process.py#L28)（清洗）
 
 **表格识别（简化）**（对应 [`tables.py:898`](../MinerU/mineru/backend/analysis/pdf/tables.py#L898) `_apply_medium_table_recognition`）：
 
